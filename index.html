@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Appogee on Quincy — Business Directory</title>
+
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet-routing-machine/3.2.12/leaflet-routing-machine.min.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700&family=Barlow:wght@400;500&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --navy:   #0d1b2a;
+      --steel:  #1c3244;
+      --accent: #e8a427;
+      --dim:    #4a6278;
+      --muted:  #8aafc8;
+      --light:  #f0f4f7;
+      --white:  #ffffff;
+      --danger: #e24b4a;
+      --success:#3b9e6d;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Barlow', sans-serif;
+      background: var(--navy);
+      color: var(--white);
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ── Header ────────────────────────────────────────────────────────── */
+    header {
+      background: var(--navy);
+      border-bottom: 2px solid var(--accent);
+      padding: 11px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+      gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 38px; height: 38px;
+      background: var(--accent); border-radius: 4px;
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Barlow Condensed', sans-serif;
+      font-weight: 700; font-size: 17px; color: var(--navy);
+      flex-shrink: 0;
+    }
+    .brand-text h1 {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 19px; font-weight: 700; color: var(--white); line-height: 1.1;
+    }
+    .brand-text p { font-size: 11px; color: var(--dim); margin-top: 2px; }
+    .hdr-right { display: flex; align-items: center; gap: 10px; }
+    .badge {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 11px; font-weight: 600; letter-spacing: 0.8px;
+      background: var(--steel); color: var(--accent);
+      padding: 4px 9px; border-radius: 4px; border: 1px solid var(--accent);
+      white-space: nowrap;
+    }
+    #route-status {
+      font-size: 11px; color: var(--muted); white-space: nowrap;
+      display: none;
+    }
+    #clear-btn {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 11px; font-weight: 600; letter-spacing: 0.5px;
+      padding: 4px 10px; border-radius: 4px;
+      border: 1px solid var(--danger); color: var(--danger);
+      background: transparent; cursor: pointer;
+      display: none; white-space: nowrap;
+    }
+    #clear-btn:hover { background: rgba(226,75,74,0.12); }
+
+    /* ── Layout ────────────────────────────────────────────────────────── */
+    .layout {
+      display: grid;
+      grid-template-columns: 300px 1fr;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* ── Sidebar ───────────────────────────────────────────────────────── */
+    #sidebar {
+      background: var(--steel);
+      display: flex; flex-direction: column;
+      border-right: 1px solid rgba(255,255,255,0.08);
+      overflow: hidden;
+    }
+    .search-wrap {
+      padding: 9px 10px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      flex-shrink: 0;
+    }
+    #search {
+      width: 100%;
+      background: var(--navy);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 5px;
+      color: var(--white);
+      font-family: 'Barlow', sans-serif; font-size: 13px;
+      padding: 7px 10px; outline: none;
+      transition: border-color 0.15s;
+    }
+    #search::placeholder { color: var(--dim); }
+    #search:focus { border-color: var(--accent); }
+
+    #count {
+      padding: 5px 12px;
+      font-size: 10px; letter-spacing: 0.6px;
+      color: var(--dim);
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      flex-shrink: 0;
+    }
+    #biz-list { flex: 1; overflow-y: auto; }
+    #biz-list::-webkit-scrollbar { width: 3px; }
+    #biz-list::-webkit-scrollbar-thumb { background: var(--dim); border-radius: 2px; }
+
+    .bi {
+      padding: 9px 12px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      cursor: pointer;
+      display: flex; align-items: flex-start; gap: 8px;
+      transition: background 0.1s;
+    }
+    .bi:hover { background: rgba(255,255,255,0.05); }
+    .bi.active {
+      background: rgba(232,164,39,0.1);
+      border-left: 3px solid var(--accent);
+      padding-left: 9px;
+    }
+    .bnum {
+      min-width: 20px; height: 20px; border-radius: 50%;
+      background: var(--dim); color: var(--white);
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 10px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; margin-top: 1px;
+      transition: background 0.1s;
+    }
+    .bi.active .bnum { background: var(--accent); color: var(--navy); }
+
+    .binfo { flex: 1; min-width: 0; }
+    .bname {
+      font-size: 12px; font-weight: 500; color: var(--white);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .bunit { font-size: 10px; color: var(--dim); margin-top: 1px; }
+    .bgps  { font-size: 9px; color: rgba(74,98,120,0.8); margin-top: 1px; font-family: monospace; }
+
+    .bactions { display: flex; gap: 5px; margin-top: 6px; flex-wrap: wrap; }
+    .btn-nav, .btn-route {
+      display: inline-flex; align-items: center; gap: 3px;
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 11px; font-weight: 600; letter-spacing: 0.3px;
+      padding: 3px 8px; border-radius: 4px;
+      cursor: pointer; text-decoration: none; white-space: nowrap;
+    }
+    .btn-nav {
+      border: 1px solid var(--muted); color: var(--muted); background: transparent;
+    }
+    .btn-nav:hover { background: rgba(138,175,200,0.12); color: var(--white); }
+    .btn-route {
+      border: 1px solid var(--accent); color: var(--accent); background: transparent;
+    }
+    .btn-route:hover { background: var(--accent); color: var(--navy); }
+    .btn-route.routing { opacity: 0.6; pointer-events: none; }
+
+    /* ── Route info panel ──────────────────────────────────────────────── */
+    #route-panel {
+      padding: 10px 12px;
+      border-top: 1px solid rgba(255,255,255,0.08);
+      background: rgba(0,0,0,0.2);
+      font-size: 12px;
+      display: none;
+      flex-shrink: 0;
+    }
+    #route-panel .rp-title {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 13px; font-weight: 600; color: var(--accent); margin-bottom: 6px;
+    }
+    #route-panel .rp-meta { color: var(--muted); font-size: 11px; margin-bottom: 8px; }
+    #route-panel .rp-steps { list-style: none; }
+    #route-panel .rp-steps li {
+      padding: 3px 0; font-size: 11px; color: var(--light);
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      line-height: 1.4;
+    }
+    #route-panel .rp-steps li:last-child { border-bottom: none; }
+
+    /* ── Map ───────────────────────────────────────────────────────────── */
+    #map { width: 100%; height: 100%; }
+
+    /* ── Leaflet popup override ────────────────────────────────────────── */
+    .leaflet-popup-content-wrapper {
+      background: var(--navy) !important;
+      border: 1px solid var(--accent) !important;
+      border-radius: 6px !important;
+      color: var(--white) !important;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.6) !important;
+    }
+    .leaflet-popup-tip { background: var(--navy) !important; }
+    .leaflet-popup-content { margin: 11px 13px !important; }
+
+    /* ── Leaflet Routing Machine panel — hide default UI ──────────────── */
+    .leaflet-routing-container { display: none !important; }
+
+    /* ── No results ────────────────────────────────────────────────────── */
+    #no-results {
+      display: none; padding: 20px 14px;
+      text-align: center; color: var(--dim); font-size: 12px;
+    }
+
+    /* ── Location error toast ──────────────────────────────────────────── */
+    #toast {
+      position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: var(--danger); color: var(--white);
+      padding: 8px 16px; border-radius: 5px; font-size: 12px;
+      z-index: 9999; display: none; pointer-events: none;
+    }
+
+    /* ── Mobile ────────────────────────────────────────────────────────── */
+    @media (max-width: 640px) {
+      .layout { grid-template-columns: 1fr; grid-template-rows: 45vh 1fr; }
+      #map { order: -1; }
+      #sidebar { border-right: none; border-top: 2px solid var(--accent); }
+      .brand-text p, .badge { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="logo">AQ</div>
+    <div class="brand-text">
+      <h1>Appogee on Quincy</h1>
+      <p>34501 E Quincy Ave · Watkins, CO 80137</p>
+    </div>
+  </div>
+  <div class="hdr-right">
+    <span id="route-status"></span>
+    <button id="clear-btn" onclick="clearRoute()">&#x2715; Clear route</button>
+    <div class="badge">Business Directory</div>
+  </div>
+</header>
+
+<div class="layout">
+  <div id="sidebar">
+    <div class="search-wrap">
+      <input id="search" type="text" placeholder="Search name or building…" autocomplete="off" />
+    </div>
+    <div id="count"></div>
+    <div id="biz-list"></div>
+    <div id="no-results">No businesses match your search.</div>
+
+    <div id="route-panel">
+      <div class="rp-title" id="rp-title">Route</div>
+      <div class="rp-meta" id="rp-meta"></div>
+      <ul class="rp-steps" id="rp-steps"></ul>
+    </div>
+  </div>
+
+  <div style="position:relative;flex:1;overflow:hidden">
+    <div id="map"></div>
+    <div id="toast"></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet-routing-machine/3.2.12/leaflet-routing-machine.min.js"></script>
+<script>
+// ── Business data ─────────────────────────────────────────────────────────
+const businesses = [
+  { id:1,  unit:"Bldg 64",  name:"American Intense Racing",              lat:39.640831,   lng:-104.5821948  },
+  { id:2,  unit:"Bldg 5A",  name:"Avenue 32 Trimworks",                  lat:39.6393191,  lng:-104.5833361  },
+  { id:3,  unit:"Bldg 35A", name:"Birdi Systems",                        lat:39.643129,   lng:-104.582647   },
+  { id:4,  unit:"Bldg 28",  name:"Bomanite Technical Services",          lat:39.6410624,  lng:-104.5847575  },
+  { id:5,  unit:"Bldg 43",  name:"Bunkers",                              lat:39.6431715,  lng:-104.580336   },
+  { id:6,  unit:"Bldg 9",   name:"Century Tire",                         lat:39.6380431,  lng:-104.5827025  },
+  { id:7,  unit:"Bldg 13",  name:"Elete Tech Aviation",                  lat:39.640213,   lng:-104.5823534  },
+  { id:8,  unit:"Bldg 0",   name:"Guard House",                          lat:39.6383826,  lng:-104.5849737  },
+  { id:9,  unit:"—",        name:"Hooper",                               lat:39.6397906,  lng:-104.5847266  },
+  { id:10, unit:"Bldg 65D", name:"Hot Shot Fabrication",                 lat:39.6454321,  lng:-104.5825642  },
+  { id:11, unit:"Bldg 65C", name:"Kazmira",                              lat:39.6449793,  lng:-104.5826767  },
+  { id:12, unit:"Bldg 65C", name:"Kazmira Loading Dock",                 lat:39.6446661,  lng:-104.5809742  },
+  { id:13, unit:"Bldg 3B",  name:"Moser",                                lat:39.6407176,  lng:-104.5838259  },
+  { id:14, unit:"Bldg 1B",  name:"Park Manager",                         lat:39.6389719,  lng:-104.5838964  },
+  { id:15, unit:"Bldg 1A",  name:"Pure Cycle-Ridgeview — Loading Dock",  lat:39.6386811,  lng:-104.5832232  },
+  { id:16, unit:"Bldg 1D",  name:"Pure Cycle-Ridgeview Offices",         lat:39.6387282,  lng:-104.5845676  },
+  { id:17, unit:"Bldg 1D",  name:"Pure Cycle-Ridgeview Parcel Delivery", lat:39.6389878,  lng:-104.5842032  },
+  { id:18, unit:"Bldg 65B", name:"RadPro",                               lat:39.6447882,  lng:-104.5826678  },
+  { id:19, unit:"Bldg 2",   name:"Ricos Burritos",                       lat:39.6395442,  lng:-104.5837268  },
+  { id:20, unit:"Bldg 1C",  name:"Scott's Sweaters",                     lat:39.6389719,  lng:-104.5838964  },
+  { id:21, unit:"Bldg 35B", name:"The Living Urn",                       lat:39.6437622,  lng:-104.5822697  },
+  { id:22, unit:"Bldg 11",  name:"Tolison",                              lat:39.6398324,  lng:-104.5823533  },
+  { id:23, unit:"Bldg 34",  name:"Vanbarco Supply",                      lat:39.6433894,  lng:-104.58207601 },
+  { id:24, unit:"Bldg 12",  name:"Victor Metal Works",                   lat:39.643395,   lng:-104.5826822  },
+];
+
+const PARK_CENTER = [39.6415, -104.5833];
+
+// ── State ─────────────────────────────────────────────────────────────────
+let map, markers = [], activeId = null;
+let routeControl = null, userLatLng = null;
+
+// ── Map init ──────────────────────────────────────────────────────────────
+function initMap() {
+  map = L.map('map', { center: PARK_CENTER, zoom: 15 });
+
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; <a href="https://openstreetmap.org/copyright">OpenStreetMap</a> contributors | Routing &copy; <a href="https://openrouteservice.org">OpenRouteService</a>',
+    maxZoom: 19
+  }).addTo(map);
+
+  businesses.forEach(function(b) {
+    var icon = L.divIcon({
+      className: '',
+      html: '<div style="width:26px;height:26px;background:#e8a427;border:2px solid #0d1b2a;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:\'Barlow Condensed\',sans-serif;font-size:11px;font-weight:700;color:#0d1b2a;box-shadow:0 2px 6px rgba(0,0,0,.5)">' + b.id + '</div>',
+      iconSize: [26, 26], iconAnchor: [13, 13], popupAnchor: [0, -16]
+    });
+
+    var marker = L.marker([b.lat, b.lng], { icon: icon }).addTo(map);
+    marker._bizId = b.id;
+    marker.bindPopup(makePopup(b), { maxWidth: 250 });
+    marker.on('click', function() { selectBusiness(b.id); });
+    markers.push(marker);
+  });
+
+  renderList(businesses);
+  watchUserLocation();
+}
+
+function makePopup(b) {
+  return '<div style="font-family:Barlow,sans-serif">' +
+    '<div style="font-family:\'Barlow Condensed\',sans-serif;font-size:15px;font-weight:700;color:#e8a427;margin-bottom:2px">' + b.name + '</div>' +
+    '<div style="font-size:11px;color:#8aafc8;margin-bottom:2px">' + b.unit + '</div>' +
+    '<div style="font-size:9px;color:#4a6278;font-family:monospace;margin-bottom:10px">' + b.lat.toFixed(5) + ', ' + b.lng.toFixed(5) + '</div>' +
+    '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+      '<a href="' + googleNavUrl(b) + '" target="_blank" rel="noopener" style="display:inline-block;font-family:\'Barlow Condensed\',sans-serif;font-size:11px;font-weight:700;padding:5px 11px;background:transparent;color:#8aafc8;border:1px solid #8aafc8;border-radius:4px;text-decoration:none">Google Maps</a>' +
+      '<button onclick="routeToFromPopup(' + b.id + ')" style="font-family:\'Barlow Condensed\',sans-serif;font-size:11px;font-weight:700;padding:5px 11px;background:#e8a427;color:#0d1b2a;border:none;border-radius:4px;cursor:pointer">Route here</button>' +
+    '</div>' +
+  '</div>';
+}
+
+// ── Google Maps fallback URL ───────────────────────────────────────────────
+function googleNavUrl(b) {
+  return 'https://www.google.com/maps/dir/?api=1&destination=' +
+    encodeURIComponent(b.name + ', 34501 E Quincy Ave, Watkins CO 80137') +
+    '&travelmode=driving';
+}
+
+// ── User geolocation watch ─────────────────────────────────────────────────
+var userMarker = null;
+function watchUserLocation() {
+  if (!navigator.geolocation) return;
+  navigator.geolocation.watchPosition(function(pos) {
+    userLatLng = L.latLng(pos.coords.latitude, pos.coords.longitude);
+    if (!userMarker) {
+      var pulseIcon = L.divIcon({
+        className: '',
+        html: '<div style="width:14px;height:14px;background:#378ADD;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 4px rgba(55,138,221,0.25)"></div>',
+        iconSize: [14, 14], iconAnchor: [7, 7]
+      });
+      userMarker = L.marker(userLatLng, { icon: pulseIcon, zIndexOffset: 1000 }).addTo(map);
+      userMarker.bindTooltip('Your location', { permanent: false });
+    } else {
+      userMarker.setLatLng(userLatLng);
+    }
+  }, null, { enableHighAccuracy: true, maximumAge: 10000 });
+}
+
+// ── ORS Routing via server proxy ──────────────────────────────────────────
+function routeToFromPopup(bizId) {
+  map.closePopup();
+  routeToBusiness(bizId);
+}
+
+function routeToBusiness(bizId) {
+  var b = businesses.find(function(x) { return x.id === bizId; });
+  if (!b) return;
+
+  if (!userLatLng) {
+    showToast('Enable location access to use live routing.');
+    return;
+  }
+
+  clearRoute();
+  setRouteStatus('Calculating route…');
+
+  var start = [userLatLng.lng, userLatLng.lat];   // ORS uses [lng, lat]
+  var end   = [b.lng, b.lat];
+
+  fetch('/api/route', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ start: start, end: end })
+  })
+  .then(function(res) { return res.json(); })
+  .then(function(data) {
+    if (data.error) { showToast('Routing error: ' + data.error); setRouteStatus(''); return; }
+
+    var feature  = data.features[0];
+    var summary  = feature.properties.summary;
+    var segments = feature.properties.segments;
+    var coords   = feature.geometry.coordinates.map(function(c) { return [c[1], c[0]]; });
+
+    // Draw the route polyline
+    if (routeControl) { map.removeLayer(routeControl); }
+    routeControl = L.polyline(coords, { color: '#e8a427', weight: 5, opacity: 0.85 }).addTo(map);
+    map.fitBounds(routeControl.getBounds(), { padding: [40, 40] });
+
+    // Duration & distance
+    var mins = Math.round(summary.duration / 60);
+    var km   = (summary.distance / 1000).toFixed(1);
+    setRouteStatus(mins + ' min · ' + km + ' km to ' + b.name);
+
+    // Turn-by-turn in sidebar panel
+    var steps = segments[0] ? segments[0].steps : [];
+    showRoutePanel(b.name, mins + ' min · ' + km + ' km', steps);
+  })
+  .catch(function(err) {
+    showToast('Could not reach routing service.');
+    setRouteStatus('');
+    console.error(err);
+  });
+}
+
+function clearRoute() {
+  if (routeControl) { map.removeLayer(routeControl); routeControl = null; }
+  setRouteStatus('');
+  document.getElementById('route-panel').style.display = 'none';
+  document.getElementById('clear-btn').style.display   = 'none';
+  document.getElementById('route-status').style.display = 'none';
+}
+
+function setRouteStatus(text) {
+  var el = document.getElementById('route-status');
+  var cb = document.getElementById('clear-btn');
+  if (text) {
+    el.textContent = text; el.style.display = 'inline';
+    cb.style.display = 'inline';
+  } else {
+    el.style.display = 'none'; cb.style.display = 'none';
+  }
+}
+
+function showRoutePanel(destName, meta, steps) {
+  document.getElementById('rp-title').textContent = 'Route to ' + destName;
+  document.getElementById('rp-meta').textContent  = meta;
+  var ul = document.getElementById('rp-steps');
+  ul.innerHTML = '';
+  steps.forEach(function(s) {
+    var li = document.createElement('li');
+    li.textContent = s.instruction + ' (' + (s.distance < 1000 ? Math.round(s.distance) + ' m' : (s.distance/1000).toFixed(1) + ' km') + ')';
+    ul.appendChild(li);
+  });
+  document.getElementById('route-panel').style.display = 'block';
+}
+
+// ── Toast ─────────────────────────────────────────────────────────────────
+function showToast(msg) {
+  var t = document.getElementById('toast');
+  t.textContent = msg; t.style.display = 'block';
+  setTimeout(function() { t.style.display = 'none'; }, 3500);
+}
+
+// ── Directory list ────────────────────────────────────────────────────────
+function renderList(list) {
+  var bl = document.getElementById('biz-list');
+  var ct = document.getElementById('count');
+  var nr = document.getElementById('no-results');
+  ct.textContent = list.length + ' of ' + businesses.length + ' locations';
+  bl.innerHTML = '';
+  if (!list.length) { nr.style.display = 'block'; return; }
+  nr.style.display = 'none';
+
+  list.forEach(function(b) {
+    var d = document.createElement('div');
+    d.className = 'bi' + (activeId === b.id ? ' active' : '');
+    d.dataset.id = b.id;
+    d.innerHTML =
+      '<div class="bnum">' + b.id + '</div>' +
+      '<div class="binfo">' +
+        '<div class="bname">' + b.name + '</div>' +
+        '<div class="bunit">' + b.unit + '</div>' +
+        '<div class="bgps">' + b.lat.toFixed(5) + ', ' + b.lng.toFixed(5) + '</div>' +
+        '<div class="bactions">' +
+          '<a class="btn-nav" href="' + googleNavUrl(b) + '" target="_blank" rel="noopener" onclick="event.stopPropagation()">Google Maps</a>' +
+          '<button class="btn-route" onclick="event.stopPropagation();routeToBusiness(' + b.id + ')">&#9658; Route here</button>' +
+        '</div>' +
+      '</div>';
+    d.addEventListener('click', function() { selectBusiness(b.id); });
+    bl.appendChild(d);
+  });
+}
+
+function selectBusiness(id) {
+  activeId = id;
+  var b = businesses.find(function(x) { return x.id === id; });
+  document.querySelectorAll('.bi').forEach(function(el) {
+    el.classList.toggle('active', parseInt(el.dataset.id) === id);
+  });
+  if (b) {
+    map.setView([b.lat, b.lng], 17, { animate: true });
+    var mk = markers.find(function(m) { return m._bizId === id; });
+    if (mk) mk.openPopup();
+    var el = document.querySelector('.bi[data-id="' + id + '"]');
+    if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+}
+
+// ── Search ────────────────────────────────────────────────────────────────
+document.getElementById('search').addEventListener('input', function() {
+  var q = this.value.toLowerCase();
+  renderList(businesses.filter(function(b) {
+    return b.name.toLowerCase().includes(q) || b.unit.toLowerCase().includes(q);
+  }));
+});
+
+// ── Boot ──────────────────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', initMap);
+</script>
+</body>
+</html>
